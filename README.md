@@ -30,8 +30,9 @@ from this repo's `pool` release, which other projects fill with [`upload.sh`](up
 It keeps the newest three versions of each package, builds the index with
 `apt-ftparchive`, signs it and deploys it to GitHub Pages. The newest
 `imager.json` among those releases is served at
-[drobilica.com/apt/imager.json](https://drobilica.com/apt/imager.json), the Raspberry Pi
-Imager list for pupinOS. The workflow runs on every upload and once an hour, and deploys
+[drobilica.com/apt/imager.json](https://drobilica.com/apt/imager.json) (once a pupinOS
+release is tagged), the Raspberry Pi Imager list for pupinOS; it needs Imager 2.1 or newer.
+The workflow runs on every upload and once an hour, and deploys
 only when something changed.
 
 ## License

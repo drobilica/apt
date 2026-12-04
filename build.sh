@@ -22,6 +22,9 @@ while read -r src; do
     echo "warning: cannot list releases of $src" >&2
     continue
   }
+  if ! grep -qx packages <<< "$tags" && gh release view packages -R "$src" >/dev/null 2>&1; then
+    tags+=$'\n'packages
+  fi
   for tag in $tags; do
     assets=$(gh release view "$tag" -R "$src" --json assets --jq '.assets[].name')
     if grep -q '\.deb$' <<< "$assets"; then
