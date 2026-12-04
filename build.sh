@@ -85,7 +85,7 @@ mv Release.tmp site/dists/$suite/Release
 gpg --batch --yes --clearsign -o site/dists/$suite/InRelease site/dists/$suite/Release
 gpg --batch --yes -abs -o site/dists/$suite/Release.gpg site/dists/$suite/Release
 
-cp pupinos-archive-keyring.asc site/
+cp pupinos-archive-keyring.asc *.png site/
 gpg --dearmor < pupinos-archive-keyring.asc > site/pupinos-archive-keyring.pgp
 gpgv --keyring "$PWD/site/pupinos-archive-keyring.pgp" site/dists/$suite/InRelease
 gpgv --keyring "$PWD/site/pupinos-archive-keyring.pgp" site/dists/$suite/Release.gpg site/dists/$suite/Release
