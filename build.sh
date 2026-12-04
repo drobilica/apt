@@ -11,15 +11,26 @@ suite=trixie
 
 rm -rf dl site
 mkdir -p dl site/pool site/dists/$suite/main/binary-arm64
-gh release download pool -R "$repo" -D dl --pattern '*.deb' --pattern '*.json' 2>/dev/null || true
+if gh release view pool -R "$repo" >/dev/null 2>&1; then
+  gh release download pool -R "$repo" -D dl --pattern '*.deb' --pattern '*.json'
+fi
 declare -A pooled
 for f in dl/*; do [ -e "$f" ] && pooled[$(basename "$f")]=1; done
 while read -r src; do
   [ -n "$src" ] && [ "${src:0:1}" != "#" ] || continue
-  gh release list -R "$src" --limit 10 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' |
-    while read -r tag; do
+  tags=$(gh release list -R "$src" --limit 10 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName') || {
+    echo "warning: cannot list releases of $src" >&2
+    continue
+  }
+  for tag in $tags; do
+    assets=$(gh release view "$tag" -R "$src" --json assets --jq '.assets[].name')
+    if grep -q '\.deb$' <<< "$assets"; then
       gh release download "$tag" -R "$src" -D dl --pattern '*.deb' --skip-existing
-    done
+    fi
+    if [ ! -e dl/imager.json ] && grep -qx 'imager.json' <<< "$assets"; then
+      gh release download "$tag" -R "$src" -D dl --pattern imager.json
+    fi
+  done
 done < sources
 
 newest_first() {
@@ -69,12 +80,15 @@ apt-ftparchive \
   -o APT::FTPArchive::Release::Architectures=arm64 \
   -o APT::FTPArchive::Release::Components=main \
   -o APT::FTPArchive::Release::Description="pupinOS packages" \
-  release site/dists/$suite > site/dists/$suite/Release
+  release site/dists/$suite > Release.tmp
+mv Release.tmp site/dists/$suite/Release
 gpg --batch --yes --clearsign -o site/dists/$suite/InRelease site/dists/$suite/Release
 gpg --batch --yes -abs -o site/dists/$suite/Release.gpg site/dists/$suite/Release
 
 cp pupinos-archive-keyring.asc site/
 gpg --dearmor < pupinos-archive-keyring.asc > site/pupinos-archive-keyring.pgp
+gpgv --keyring "$PWD/site/pupinos-archive-keyring.pgp" site/dists/$suite/InRelease
+gpgv --keyring "$PWD/site/pupinos-archive-keyring.pgp" site/dists/$suite/Release.gpg site/dists/$suite/Release
 {
   echo '<!DOCTYPE html><meta charset="utf-8"><title>pupinOS apt repository</title>'
   echo '<pre>pupinOS apt repository (Debian trixie, arm64)'
