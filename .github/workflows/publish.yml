@@ -5,6 +5,8 @@ on:
     types: [publish]
   push:
     branches: [main]
+  schedule:
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -19,6 +21,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.changed.outputs.deploy }}
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get install -y -qq apt-utils
@@ -30,12 +34,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./build.sh
+      - id: changed
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && curl -fsS https://drobilica.com/apt/manifest | cmp -s - site/manifest; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-pages-artifact@v4
+        if: steps.changed.outputs.deploy == 'true'
         with:
           path: site
 
   deploy:
     needs: build
+    if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

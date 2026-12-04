@@ -1,6 +1,7 @@
 #!/bin/bash
-# Builds the signed apt repository in site/ from the assets of the `pool` release.
-# Keeps the newest KEEP versions of each package and deletes older assets.
+# Builds the signed apt repository in site/ from the .deb assets of the `pool` release (filled
+# by upload.sh from private repos) and of the published releases of the repos in `sources`.
+# Keeps the newest KEEP versions of each package; older `pool` assets are deleted.
 # Needs: gh (GH_TOKEN), dpkg-deb, apt-ftparchive, gpg with the signing key imported.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -9,8 +10,29 @@ keep=${KEEP:-3}
 suite=trixie
 
 rm -rf dl site
-mkdir -p dl site/dists/$suite/main/binary-arm64
+mkdir -p dl site/pool site/dists/$suite/main/binary-arm64
 gh release download pool -R "$repo" -D dl --pattern '*.deb' --pattern '*.json' 2>/dev/null || true
+declare -A pooled
+for f in dl/*; do [ -e "$f" ] && pooled[$(basename "$f")]=1; done
+while read -r src; do
+  [ -n "$src" ] && [ "${src:0:1}" != "#" ] || continue
+  gh release list -R "$src" --limit 10 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' |
+    while read -r tag; do
+      gh release download "$tag" -R "$src" -D dl --pattern '*.deb' --skip-existing
+    done
+done < sources
+
+newest_first() {
+  local out=() v f i
+  while read -r v f; do
+    [ -n "$f" ] || continue
+    for ((i = 0; i < ${#out[@]}; i++)); do
+      dpkg --compare-versions "$v" gt "${out[i]%% *}" && break
+    done
+    out=("${out[@]:0:i}" "$v $f" "${out[@]:i}")
+  done <<< "$1"
+  printf '%s\n' "${out[@]}"
+}
 
 declare -A versions
 for f in dl/*.deb; do
@@ -19,7 +41,7 @@ for f in dl/*.deb; do
   versions[$p]+="$(dpkg-deb -f "$f" Version) $(basename "$f")"$'\n'
 done
 for p in "${!versions[@]}"; do
-  sorted=$(printf '%s' "${versions[$p]}" | sort -V -r -k1,1)
+  sorted=$(newest_first "${versions[$p]}")
   n=0
   while read -r v f; do
     [ -n "$f" ] || continue
@@ -28,7 +50,7 @@ for p in "${!versions[@]}"; do
       d=site/pool/main/${p:0:1}/$p
       mkdir -p "$d"
       mv "dl/$f" "$d/"
-    elif [ -n "${GITHUB_ACTIONS:-}" ]; then
+    elif [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "${pooled[$f]:-}" ]; then
       echo "dropping $f"
       gh release delete-asset pool "$f" -R "$repo" -y
     fi
@@ -65,4 +87,5 @@ gpg --dearmor < pupinos-archive-keyring.asc > site/pupinos-archive-keyring.pgp
   echo '</pre>'
 } > site/index.html
 touch site/.nojekyll
+(cd site && sha256sum dists/$suite/main/binary-arm64/Packages $(ls *.json 2>/dev/null)) > site/manifest
 find site -type f | sort

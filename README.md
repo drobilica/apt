@@ -24,11 +24,12 @@ Signing key fingerprint: `74A680D9858A0E8D987DADBE2A55514FC90F7A2E`
 
 ## How it works
 
-Package files are assets of the `pool` release; no binaries are kept in git. Projects add
-packages with [`upload.sh`](upload.sh), which uploads them and starts the
-[publish workflow](.github/workflows/publish.yml). That workflow keeps the newest three
-versions of each package, builds the index with `apt-ftparchive`, signs it and deploys it
-to GitHub Pages.
+No binaries are kept in git. The [publish workflow](.github/workflows/publish.yml) collects
+`.deb` files from the published releases of the repos listed in [`sources`](sources) and
+from this repo's `pool` release, which other projects fill with [`upload.sh`](upload.sh).
+It keeps the newest three versions of each package, builds the index with
+`apt-ftparchive`, signs it and deploys it to GitHub Pages. It runs on every upload and once
+an hour, and deploys only when something changed.
 
 ## License
 
