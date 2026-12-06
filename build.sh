@@ -11,20 +11,23 @@ suite=trixie
 
 rm -rf dl site
 mkdir -p dl site/pool site/dists/$suite/main/binary-arm64
-if gh release view pool -R "$repo" >/dev/null 2>&1; then
+release_tags() {
+  gh api --paginate "repos/$1/releases?per_page=100" --jq "$2"
+}
+
+tags=$(release_tags "$repo" '.[].tag_name')
+if grep -qxF pool <<< "$tags"; then
   gh release download pool -R "$repo" -D dl --pattern '*.deb' --pattern '*.json'
 fi
 declare -A pooled
 for f in dl/*; do [ -e "$f" ] && pooled[$(basename "$f")]=1; done
 while read -r src; do
   [ -n "$src" ] && [ "${src:0:1}" != "#" ] || continue
-  tags=$(gh release list -R "$src" --limit 10 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName') || {
-    echo "warning: cannot list releases of $src" >&2
-    continue
+  tags=$(release_tags "$src" '.[] | select((.draft or .prerelease | not) or .tag_name == "packages") | .tag_name' |
+    awk 'NR <= 10 || $0 == "packages"') || {
+    echo "cannot list releases of $src" >&2
+    exit 1
   }
-  if ! grep -qx packages <<< "$tags" && gh release view packages -R "$src" >/dev/null 2>&1; then
-    tags+=$'\n'packages
-  fi
   for tag in $tags; do
     assets=$(gh release view "$tag" -R "$src" --json assets --jq '.assets[].name')
     if grep -q '\.deb$' <<< "$assets"; then
