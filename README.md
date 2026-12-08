@@ -32,8 +32,7 @@ It keeps the newest three versions of each package, builds the index with
 `imager.json` among those releases is served at
 [drobilica.com/apt/imager.json](https://drobilica.com/apt/imager.json) (once a pupinOS
 release is tagged), the Raspberry Pi Imager list for pupinOS; it needs Imager 2.1 or newer.
-The workflow runs on every upload and once an hour, and deploys
-only when something changed.
+The workflow runs on uploads and scheduled checks. It compares a release-asset fingerprint before downloading or signing packages; unchanged scheduled and dispatch runs exit early. Manual runs and pushes force a rebuild.
 
 ## License
 

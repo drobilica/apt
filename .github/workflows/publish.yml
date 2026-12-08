@@ -25,23 +25,33 @@ jobs:
       deploy: ${{ steps.changed.outputs.deploy }}
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils gpgv
-      - name: import signing key
-        env:
-          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
-        run: printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
-      - name: build
+      - run: tests/source-manifest.sh
+      - id: changed
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./build.sh
-      - id: changed
         run: |
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && curl -fsS https://drobilica.com/apt/manifest | cmp -s - site/manifest; then
+          ./source-manifest.sh > source-manifest
+          if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == repository_dispatch ]] &&
+             curl -fsS https://drobilica.com/apt/source-manifest | cmp -s - source-manifest; then
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           else
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/upload-pages-artifact@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils gpgv
+        if: steps.changed.outputs.deploy == 'true'
+      - name: import signing key
+        if: steps.changed.outputs.deploy == 'true'
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+      - name: build
+        if: steps.changed.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./build.sh
+          cp source-manifest site/
+      - uses: actions/upload-pages-artifact@v5
         if: steps.changed.outputs.deploy == 'true'
         with:
           path: site

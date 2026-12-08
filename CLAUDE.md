@@ -5,7 +5,7 @@ by Pages at drobilica.com/apt. Never commit the private signing key; it is a Git
 
 ## Checks
 
-Before pushing: `bash -n build.sh upload.sh` (and `shellcheck build.sh upload.sh` if installed).
+Before pushing: `bash -n build.sh upload.sh source-manifest.sh` (and `shellcheck build.sh upload.sh source-manifest.sh` if installed).
 After pushing: confirm the `publish` workflow went green and `https://drobilica.com/apt/` lists
 the expected packages.
 
