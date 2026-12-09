@@ -1,11 +1,12 @@
 # apt
 
-The signed apt repository for [pupinOS](https://github.com/drobilica/pupinOS), served at
+The signed APT repository for [pupinOS](https://github.com/drobilica/pupinOS) and
+Pupin Desktop, served at
 **https://drobilica.com/apt**. pupinOS images already have it set up.
 
 ## Adding it by hand
 
-On Debian trixie, arm64:
+On Debian trixie (ARM64) or Linux Mint 22 (amd64):
 
 ```sh
 sudo curl -fsSLo /usr/share/keyrings/pupinos-archive-keyring.pgp https://drobilica.com/apt/pupinos-archive-keyring.pgp
@@ -18,6 +19,10 @@ Signed-By: /usr/share/keyrings/pupinos-archive-keyring.pgp
 SRC
 sudo apt update
 ```
+
+On amd64, install `pupin-desktop` and open **Pupin Desktop** from the application
+menu. Desktop packages and their source are available in the
+[SDK releases](https://github.com/drobilica/pupin-sdk/releases).
 
 Signing key fingerprint: `74A680D9858A0E8D987DADBE2A55514FC90F7A2E`
 ([pupinos-archive-keyring.asc](pupinos-archive-keyring.asc)).
