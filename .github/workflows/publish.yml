@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -53,6 +53,11 @@ jobs:
         run: |
           ./build.sh
           cp source-manifest site/
+      - name: Verify unchanged package inventory for maintenance pushes
+        if: steps.changed.outputs.deploy == 'true'
+        env:
+          PRESERVE: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[preserve-packages]') }}
+        run: bash tests/preserve-packages.sh
       - uses: actions/upload-pages-artifact@v5
         if: steps.changed.outputs.deploy == 'true'
         with:

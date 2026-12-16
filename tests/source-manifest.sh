@@ -4,7 +4,9 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/repo/.github/workflows" "$tmp/bin"
-cp build.sh source-manifest.sh sources pupinos-archive-keyring.asc *.png "$tmp/repo/"
+cp approved-os.tsv ingest.py build.sh source-manifest.sh sources pupinos-archive-keyring.asc *.png "$tmp/repo/"
+mkdir "$tmp/repo/tests"
+cp tests/preserve-packages.sh "$tmp/repo/tests/"
 cp .github/workflows/publish.yml "$tmp/repo/.github/workflows/"
 printf 'example/ui\n' > "$tmp/repo/sources"
 cat > "$tmp/bin/gh" <<'SH'
@@ -34,4 +36,7 @@ changed=$(fingerprint)
 test "$initial" != "$changed"
 echo '[{"tag_name":"pool","assets":[{"name":"app.deb","id":5,"size":6}]}]' > "$POOL"
 test "$changed" != "$(fingerprint)"
+before=$(fingerprint)
+: > "$tmp/repo/approved-os.tsv"
+test "$before" != "$(fingerprint)"
 echo "Source manifest tests passed"

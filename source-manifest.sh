@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 repo=${GITHUB_REPOSITORY:-drobilica/apt}
 {
-    sha256sum build.sh source-manifest.sh sources pupinos-archive-keyring.asc .github/workflows/publish.yml *.png
+    sha256sum tests/preserve-packages.sh approved-os.tsv ingest.py build.sh source-manifest.sh sources pupinos-archive-keyring.asc .github/workflows/publish.yml *.png
     printf 'KEEP=%s\n' "${KEEP:-3}"
     printf '%s\n' "$repo"
     timeout 30 gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[] | select(.tag_name == "pool") | .assets[] | select(.name | endswith(".deb") or endswith(".json")) | [.name,.id,.size,.updated_at,.digest] | @json' | sort

@@ -16,12 +16,12 @@ release_tags() {
   gh api --paginate "repos/$1/releases?per_page=100" --jq "$2"
 }
 
+incoming=$(mktemp -d ./dl/.incoming.XXXXXX)
 tags=$(release_tags "$repo" '.[].tag_name')
 if grep -qxF pool <<< "$tags"; then
-  gh release download pool -R "$repo" -D dl --pattern '*.deb' --pattern '*.json'
+  gh release download pool -R "$repo" -D "$incoming" --pattern '*.deb' --pattern '*.json'
+  python3 ingest.py "$repo" pool "$incoming"
 fi
-declare -A pooled
-for f in dl/*; do [ -e "$f" ] && pooled[$(basename "$f")]=1; done
 while read -r src; do
   [ -n "$src" ] && [ "${src:0:1}" != "#" ] || continue
   tags=$(release_tags "$src" '.[] | select((.draft or .prerelease | not) or .tag_name == "packages") | .tag_name' |
@@ -30,15 +30,18 @@ while read -r src; do
     exit 1
   }
   for tag in $tags; do
+    incoming=$(mktemp -d ./dl/.incoming.XXXXXX)
     assets=$(gh release view "$tag" -R "$src" --json assets --jq '.assets[].name')
     if grep -q '\.deb$' <<< "$assets"; then
-      gh release download "$tag" -R "$src" -D dl --pattern '*.deb' --skip-existing
+      gh release download "$tag" -R "$src" -D "$incoming" --pattern '*.deb'
     fi
-    if [ ! -e dl/imager.json ] && grep -qx 'imager.json' <<< "$assets"; then
-      gh release download "$tag" -R "$src" -D dl --pattern imager.json
+    if grep -qx 'imager.json' <<< "$assets"; then
+      gh release download "$tag" -R "$src" -D "$incoming" --pattern imager.json
     fi
+    python3 ingest.py "$src" "$tag" "$incoming"
   done
 done < sources
+python3 ingest.py verify - dl
 
 newest_first() {
   local out=() v f i
@@ -75,9 +78,6 @@ for key in "${!versions[@]}"; do
       d=site/pool/main/${p:0:1}/$p
       mkdir -p "$d"
       mv "dl/$f" "$d/"
-    elif [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "${pooled[$f]:-}" ]; then
-      echo "dropping $f"
-      gh release delete-asset pool "$f" -R "$repo" -y
     fi
   done <<< "$sorted"
 done

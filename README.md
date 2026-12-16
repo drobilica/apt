@@ -33,11 +33,16 @@ No binaries are kept in git. The [publish workflow](.github/workflows/publish.ym
 `.deb` files from the published releases of the repos listed in [`sources`](sources) and
 from this repo's `pool` release, which other projects fill with [`upload.sh`](upload.sh).
 It keeps the newest three versions of each package, builds the index with
-`apt-ftparchive`, signs it and deploys it to GitHub Pages. The newest
-`imager.json` among those releases is served at
-[drobilica.com/apt/imager.json](https://drobilica.com/apt/imager.json) (once a pupinOS
-release is tagged), the Raspberry Pi Imager list for pupinOS; it needs Imager 2.1 or newer.
-The workflow runs on uploads and scheduled checks. It compares a release-asset fingerprint before downloading or signing packages; unchanged scheduled and dispatch runs exit early. Manual runs and pushes force a rebuild.
+`apt-ftparchive`, signs it and deploys it to GitHub Pages. The OS release tag, SHA-256 and filename for each approved asset are listed in
+[approved-os.tsv](approved-os.tsv). Only reviewed OS packages and Imager metadata
+from that release can enter the index. Each source downloads separately. Conflicting
+package identities, changed approved files or missing approvals for required files
+stop publication. Keep approved assets available until their entries are retired.
+The pool is read-only during publication. An index retention limit does not delete uploads.
+
+The workflow fingerprints approvals and source assets on dispatch and hourly checks.
+The initial rollout checks every deployment until the policy marker is live. Use `[preserve-packages]` in a maintenance push commit message to require identical
+package paths and hashes against both currently signed indexes before deployment.
 
 ## License
 
